@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Materialverwaltung</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.4/html5-qrcode.min.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+        .container { max-width: 600px; }
+        #reader { width: 100%; max-width: 400px; height: auto; border: 2px solid #3b82f6; border-radius: 1rem; overflow: hidden; }
+        .data-container { display: none; }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+
+    <div class="container bg-white p-6 rounded-3xl shadow-xl space-y-6 text-center">
+        <h1 class="text-3xl font-bold text-gray-800">Materialverwaltung</h1>
+        <p class="text-gray-600">
+            Scannen Sie eine Nummer, um Details und Nachbestell-Optionen zu sehen.
+        </p>
+
+        <!-- Scanner-Bereich -->
+        <div id="scanner-view" class="flex flex-col items-center space-y-4">
+            <div id="reader" class="rounded-lg"></div>
+            <button id="start-scan-btn" class="bg-blue-500 text-white font-semibold py-3 px-6 rounded-xl hover:bg-blue-600 transition-colors duration-300 shadow-md">
+                Scanner starten
+            </button>
+        </div>
+        
+        <!-- Daten-Bereich -->
+        <div id="data-view" class="data-container p-4 bg-gray-50 rounded-xl border border-gray-200">
+            <div id="status-message" class="text-sm font-medium text-gray-500 mb-4"></div>
+            
+            <h2 id="item-title" class="text-xl font-bold text-gray-800 mb-2"></h2>
+            
+            <div class="space-y-4 text-left">
+                <!-- Info-Text -->
+                <div>
+                    <span class="font-semibold text-gray-700">Informationen:</span>
+                    <p id="item-info" class="text-gray-600 mt-1"></p>
+                </div>
+                
+                <!-- Nachbestell-Bereich -->
+                <div>
+                    <span class="font-semibold text-gray-700">Nachbestellen:</span>
+                    <div class="flex items-center space-x-2 mt-2">
+                        <input type="number" id="order-count" placeholder="Anzahl" class="w-24 p-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500">
+                        <button id="order-btn" class="bg-green-500 text-white py-2 px-4 rounded-lg hover:bg-green-600 transition-colors duration-300">Speichern</button>
+                    </div>
+                </div>
+
+                <!-- Link-Bereich -->
+                <div>
+                    <button id="link-btn" class="bg-indigo-500 text-white py-2 px-4 rounded-lg hover:bg-indigo-600 transition-colors duration-300 w-full font-semibold">
+                        Zum Online-Shop
+                    </button>
+                </div>
+            </div>
+
+            <button id="back-btn" class="bg-gray-300 text-gray-800 font-semibold py-2 px-4 rounded-xl hover:bg-gray-400 transition-colors duration-300 mt-6">
+                Neuen Artikel scannen
+            </button>
+        </div>
+    </div>
+
+<script>
+    // Unsere "In-Memory"-Datenbank
+    const DATABASE = {
+        '12345': {
+            location: 'Schrank 4, Tablar C',
+            infoText: 'Standard-Reagenzglas, hitzebeständig. Material: Borosilikatglas.',
+            link: 'https://www.omnis-lab.ch/de/reagenzglaeser-10er-pack'
+        },
+        '67890': {
+            location: 'Schrank 2, Tablar A',
+            infoText: 'Petrischale, steril. Durchmesser: 90mm.',
+            link: 'https://www.omnis-lab.ch/de/petrischalen-10er-pack'
+        },
+        '11223': {
+            location: 'Schrank 1, Tablar B',
+            infoText: 'Becherglas 250ml mit Skala. Ideal für Flüssigkeiten.',
+            link: 'https://www.omnis-lab.ch/de/becherglaeser'
+        }
+    };
+
+    let html5QrCode;
+    const scannerView = document.getElementById('scanner-view');
+    const dataView = document.getElementById('data-view');
+    const startScanBtn = document.getElementById('start-scan-btn');
+    const backBtn = document.getElementById('back-btn');
+    const linkBtn = document.getElementById('link-btn');
+    const orderBtn = document.getElementById('order-btn');
+    const orderCountInput = document.getElementById('order-count');
+    const statusMessage = document.getElementById('status-message');
+
+    // Funktion zum Starten des Scanners
+    const startScanner = () => {
+        html5QrCode = new Html5Qrcode("reader");
+        const qrCodeSuccessCallback = (decodedText, decodedResult) => {
+            console.log(`Code gescannt: ${decodedText}`);
+            stopScanner();
+            displayData(decodedText);
+        };
+        const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+        html5QrCode.start({ facingMode: "environment" }, config, qrCodeSuccessCallback);
+        statusMessage.textContent = 'Bereit zum Scannen...';
+    };
+
+    // Funktion zum Stoppen des Scanners
+    const stopScanner = () => {
+        if (html5QrCode && html5QrCode.is||-scanning) {
+            html5QrCode.stop().then(() => {
+                console.log("Scanner gestoppt.");
+            }).catch(err => {
+                console.error("Scanner konnte nicht gestoppt werden.", err);
+            });
+        }
+    };
+
+    // Funktion zum Anzeigen der Daten
+    const displayData = (id) => {
+        const item = DATABASE[id];
+        scannerView.style.display = 'none';
+        dataView.style.display = 'block';
+
+        if (item) {
+            document.getElementById('item-title').textContent = `Artikel-ID: ${id}`;
+            document.getElementById('item-info').textContent = `Ort: ${item.location}\nInfo: ${item.infoText}`;
+            statusMessage.textContent = 'Artikel gefunden.';
+            linkBtn.onclick = () => {
+                if (item.link) {
+                    window.open(item.link, '_blank');
+                } else {
+                    alert('Kein Link für diesen Artikel hinterlegt.');
+                }
+            };
+        } else {
+            document.getElementById('item-title').textContent = `Artikel-ID: ${id}`;
+            document.getElementById('item-info').textContent = 'Kein Artikel mit dieser ID gefunden.';
+            statusMessage.textContent = 'Fehler: Artikel nicht in Datenbank.';
+            linkBtn.onclick = () => { alert('Kein Link verfügbar.'); };
+        }
+    };
+
+    // Event-Listener
+    startScanBtn.addEventListener('click', startScanner);
+    backBtn.addEventListener('click', () => {
+        scannerView.style.display = 'flex';
+        dataView.style.display = 'none';
+        orderCountInput.value = '';
+        startScanner();
+    });
+    orderBtn.addEventListener('click', () => {
+        const count = orderCountInput.value;
+        if (count > 0) {
+            alert(`Nachbestellung von ${count} Stück für Artikel-ID gespeichert.`);
+            // Hier würde die Logik zum Speichern der Nachbestellung in einer echten DB stehen.
+        } else {
+            alert('Bitte geben Sie eine gültige Anzahl ein.');
+        }
+    });
+
+</script>
+
+</body>
+</html>
